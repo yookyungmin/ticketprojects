@@ -1,0 +1,147 @@
+-- EDM 뮤직 페스티벌 티켓 예매 시스템 DB 스키마
+
+CREATE DATABASE IF NOT EXISTS ticketfest
+    DEFAULT CHARACTER SET utf8mb4
+    DEFAULT COLLATE utf8mb4_unicode_ci;
+
+USE ticketfest;
+
+-- 사용자 테이블
+CREATE TABLE users (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '사용자 ID',
+    email VARCHAR(255) UNIQUE NOT NULL COMMENT '이메일',
+    name VARCHAR(100) NOT NULL COMMENT '이름',
+    provider VARCHAR(50) NOT NULL COMMENT '제공자 (naver)',
+    provider_id VARCHAR(255) NOT NULL COMMENT '소셜 제공자 ID',
+    profile_image VARCHAR(500) COMMENT '프로필 이미지 URL',
+    role VARCHAR(20) NOT NULL DEFAULT 'USER' COMMENT '권한 (USER, ADMIN)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+    UNIQUE KEY uk_provider (provider, provider_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='사용자 정보';
+
+-- 아티스트 테이블
+CREATE TABLE artists (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '아티스트 ID',
+    name VARCHAR(100) NOT NULL COMMENT '아티스트명',
+    description TEXT COMMENT '아티스트 소개',
+    image_url VARCHAR(500) COMMENT '아티스트 이미지 URL',
+    genre VARCHAR(50) COMMENT '장르',
+    country VARCHAR(50) COMMENT '국가',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='아티스트 정보';
+
+-- 공연 테이블
+CREATE TABLE performances (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '공연 ID',
+    artist_id BIGINT NOT NULL COMMENT '아티스트 ID',
+    stage_name VARCHAR(100) NOT NULL COMMENT '무대명',
+    performance_date DATETIME NOT NULL COMMENT '공연 일시',
+    duration INT NOT NULL COMMENT '공연 시간 (분)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+    FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE,
+    INDEX idx_performance_date (performance_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='공연 정보';
+
+-- 티켓 타입 테이블
+CREATE TABLE ticket_types (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '티켓 타입 ID',
+    name VARCHAR(50) NOT NULL COMMENT '티켓명 (1일권, 3일권, VIP 등)',
+    description VARCHAR(255) COMMENT '티켓 설명',
+    price DECIMAL(10, 2) NOT NULL COMMENT '가격',
+    max_quantity INT NOT NULL COMMENT '최대 구매 가능 수량',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='티켓 타입';
+
+-- 티켓 재고 테이블
+CREATE TABLE tickets (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '티켓 ID',
+    ticket_type_id BIGINT NOT NULL COMMENT '티켓 타입 ID',
+    performance_date DATE NOT NULL COMMENT '공연 날짜',
+    total_quantity INT NOT NULL COMMENT '총 수량',
+    available_quantity INT NOT NULL COMMENT '남은 수량',
+    status VARCHAR(20) NOT NULL DEFAULT 'AVAILABLE' COMMENT '상태 (AVAILABLE, SOLD_OUT)',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+    FOREIGN KEY (ticket_type_id) REFERENCES ticket_types(id) ON DELETE CASCADE,
+    UNIQUE KEY uk_ticket (ticket_type_id, performance_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='티켓 재고';
+
+-- 예매 테이블
+CREATE TABLE bookings (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '예매 ID',
+    user_id BIGINT NOT NULL COMMENT '사용자 ID',
+    ticket_id BIGINT NOT NULL COMMENT '티켓 ID',
+    quantity INT NOT NULL COMMENT '예매 수량',
+    total_price DECIMAL(10, 2) NOT NULL COMMENT '총 가격',
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '상태 (PENDING, CONFIRMED, CANCELLED)',
+    booking_number VARCHAR(50) NOT NULL COMMENT '예매 번호',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (ticket_id) REFERENCES tickets(id) ON DELETE CASCADE,
+    UNIQUE KEY uk_booking_number (booking_number)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='예매 정보';
+
+-- 결제 테이블
+CREATE TABLE payments (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '결제 ID',
+    booking_id BIGINT NOT NULL COMMENT '예매 ID',
+    user_id BIGINT NOT NULL COMMENT '사용자 ID',
+    payment_method VARCHAR(50) NOT NULL COMMENT '결제 수단',
+    amount DECIMAL(10, 2) NOT NULL COMMENT '결제 금액',
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '상태 (PENDING, COMPLETED, FAILED, REFUNDED)',
+    transaction_id VARCHAR(255) COMMENT '거래 ID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='결제 정보';
+
+-- 티켓 발급 테이블 (QR코드)
+CREATE TABLE issued_tickets (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '발급 티켓 ID',
+    booking_id BIGINT NOT NULL COMMENT '예매 ID',
+    user_id BIGINT NOT NULL COMMENT '사용자 ID',
+    qr_code VARCHAR(255) NOT NULL COMMENT 'QR코드',
+    is_used BOOLEAN NOT NULL DEFAULT FALSE COMMENT '사용 여부',
+    used_at TIMESTAMP NULL COMMENT '사용 일시',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY uk_qr_code (qr_code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='발급 티켓';
+
+-- 관리자 기능 - 공지사항 테이블
+CREATE TABLE notices (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY COMMENT '공지사항 ID',
+    title VARCHAR(200) NOT NULL COMMENT '제목',
+    content TEXT NOT NULL COMMENT '내용',
+    author_id BIGINT NOT NULL COMMENT '작성자 ID',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '생성일',
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '수정일',
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='공지사항';
+
+-- 샘플 데이터 삽입
+
+-- 티켓 타입 샘플
+INSERT INTO ticket_types (name, description, price, max_quantity) VALUES
+('1일권', '페스티벌 1일 이용 티켓', 99000.00, 4),
+('3일권', '페스티벌 3일 이용 티켓', 259000.00, 3),
+('VIP 1일권', 'VIP 1일 이용 티켓 (특별 라운지 포함)', 199000.00, 2),
+('VIP 3일권', 'VIP 3일 이용 티켓 (특별 라운지 포함)', 499000.00, 2);
+
+-- 티켓 재고 샘플
+INSERT INTO tickets (ticket_type_id, performance_date, total_quantity, available_quantity) VALUES
+(1, '2026-08-15', 5000, 5000),
+(1, '2026-08-16', 5000, 5000),
+(1, '2026-08-17', 5000, 5000),
+(2, '2026-08-15', 3000, 3000),
+(3, '2026-08-15', 500, 500),
+(3, '2026-08-16', 500, 500),
+(3, '2026-08-17', 500, 500),
+(4, '2026-08-15', 300, 300);

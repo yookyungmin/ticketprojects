@@ -1,0 +1,61 @@
+# 서버 설정
+server:
+  port: 8282
+
+# Spring 설정
+spring:
+  application:
+    name: ticket-festival-backend
+
+  # 데이터베이스 설정
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/ticketfest?useSSL=false&serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true
+    username: ykmticket
+    password: 4608
+
+  # JPA 설정 (MyBatis → JPA로 변경)
+  jpa:
+    hibernate:
+      ddl-auto: update  # 개발용: 자동 스키마 생성 (운영 시: validate 또는 none)
+    show-sql: true  # SQL 쿼리 로그 출력
+    properties:
+      hibernate:
+        format_sql: true  # SQL 포맷팅
+        dialect: org.hibernate.dialect.MySQL8Dialect  # MySQL 방언 사용
+
+  # SQL 초기화 설정
+  sql:
+    init:
+      mode: always  # data.sql 자동 실행
+      encoding: UTF-8
+
+  # CORS 설정
+  cors:
+    allowed-origins: http://localhost:5173  # Vite 기본 포트
+
+  # 파일 업로드 설정
+  servlet:
+    multipart:
+      enabled: true  # 파일 업로드 활성화
+      max-file-size: 10MB  # 파일 최대 크기
+      max-request-size: 50MB  # 요청 최대 크기
+
+# 파일 업로드 경로 설정
+file:
+  upload-dir: uploads  # 파일 업로드 경로
+
+# JWT 설정
+jwt:
+  secret: your-super-secret-key-change-this-in-production-at-least-256-bits-long-enough-for-hmac-sha256-algorithm
+  access-token-expiration: 3600000  # 액세스 토큰 만료 시간 (1시간 = 3600000ms)
+  refresh-token-expiration: 604800000  # 리프레시 토큰 만료 시간 (7일 = 604800000ms)
+
+# 로깅 설정
+logging:
+  level:
+    com.ticketfest: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web: DEBUG
+    org.hibernate.SQL: DEBUG  # Hibernate SQL 로그
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE  # SQL 파라미터 로그
